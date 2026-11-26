@@ -336,3 +336,30 @@ With `npm start` running and the API stopped:
 | `/movies-client` | "Loading movies...", then "The movies could not be loaded. Is the Movie API running?" | **CSR**: the HTML shell is static and loads fine. The `fetch` runs in the browser and fails, so `.catch` sets `failed` and the page shows its own error message. Nothing is logged by the Next.js server: the server is not involved |
 
 A build with the API stopped fails with `connect ECONNREFUSED 127.0.0.1:4001` and `Failed to collect page data for /movies/[id]`: `generateStaticParams` and the prerendered pages need the API during the build.
+
+---
+
+## Lab 5, part 1 — Movie Night serves its own API
+
+### 1. Why does `/api/movies/abc` answer 400, and `/api/movies/99` answer 404? What does the difference tell the client?
+
+* **`/api/movies/abc` → 400 Bad Request**, `{"error":"The id must be a positive whole number"}`. `parseId("abc")` returns `null`: the **request itself is wrong**. "abc" can never be the id of a movie, so the handler stops before reading any data.
+* **`/api/movies/99` → 404 Not Found**, `{"error":"Movie not found"}`. `99` is a **valid** id, the request is well formed, but **no movie has this id** right now.
+
+What it tells the client: a **400** means "fix your request, sending it again will never work" (a bug in the client, a bad link, a typo in a form). A **404** means "your request is correct, but this resource does not exist", so the client can show "this movie does not exist" or "it was deleted", and the same id might exist later. A client can react differently to each, without parsing the message.
+
+### 2. The home page needs the votes. Why does `TopMovies` call `getVotes()` from `lib/`, and not `fetch("http://localhost:3000/api/votes")`?
+
+`TopMovies` is a Server Component: it **already runs on the server**, in the same process as the Route Handlers. Fetching its own API would make the server send an HTTP request **to itself**:
+
+* **Slower and wasteful**: an extra HTTP round trip, JSON serialization and parsing, for data that `lib/` can read directly. The Route Handler calls `getVotes()` anyway.
+* **Fragile**: the absolute URL must be known (`localhost:3000` is wrong in production, on Vercel, or on another port), and **during `npm run build` there is no server running** to answer, so a prerendered page would fail.
+* **Less typed**: `getVotes()` returns a typed `VoteResults`; `fetch` returns `unknown` JSON to parse and check.
+
+The Route Handlers exist for **clients that are not on the server**: the browser (`/movies-client`), `curl`, a mobile app. Both the pages and the API call the same `lib/` functions: one data layer, two ways in.
+
+### 3. In Lab 4, `/movies-client` needed `NEXT_PUBLIC_MOVIES_API_URL`, and the API had to allow its origin (CORS). Why not any more? And what does `curl -i -X POST http://localhost:3000/api/movies` answer, and why?
+
+* **No `NEXT_PUBLIC_` variable**: the API is now served by the **same Next.js app**, on the same origin as the page. The page calls a **relative URL**, `fetch("/api/movies")`, which the browser resolves against the page's own origin (`http://localhost:3000`, or the production domain later). There is no other address to put in the JavaScript, and `grep -rl "127.0.0.1:4001" .next/static` finds nothing.
+* **No CORS**: CORS only applies to **cross-origin** requests. In Lab 4 the page was on port 3000 and the API on port 4001, a different origin, so the API had to send `Access-Control-Allow-Origin`. Now the page and the API share the same scheme, host and port: it is a **same-origin** request, and the browser lets the page read the response.
+* **`curl -i -X POST http://localhost:3000/api/movies`** answers **`405 Method Not Allowed`** with an **empty body**. `app/api/movies/route.ts` only exports a `GET` function. Next.js maps each HTTP method to the function of the same name, and when the method has no function it answers 405 by itself, without running our code (so it is not our JSON error shape). `POST` will only work once the file exports a `POST` handler.
