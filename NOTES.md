@@ -276,3 +276,63 @@ Only one call per movie because of **request memoization**: during one render, `
 
 * **A function as a prop**: the Server Component and the Client Component do not run in the same place. The server renders the page and writes the props of each Client Component into the **RSC payload**, which is **data** sent over the network (like JSON: strings, numbers, arrays, plain objects, dates...). A function is **code** with a closure over server variables. It cannot be turned into data and rebuilt in the browser, so the build stops with `Event handlers cannot be passed to Client Component props`. The fix is to write the handler **inside** the Client Component and pass it only data, like `movieTitle`.
 * **A `server-only` import**: a Client Component is bundled and **sent to the browser**, with everything it imports. `lib/movies.ts` is meant to run only on the server: it reads `process.env.MOVIES_API_URL`, calls an internal address (`127.0.0.1:4001`) that the browser cannot reach, and could one day hold secrets. `import "server-only"` turns "this would leak or break in the browser" into a **build error**, `'server-only' cannot be imported from a Client Component module`, instead of a silent bug. With only the import and no call, the build passed: the unused import was removed by tree shaking, so no server code reached the browser bundle. `import type` is always fine for the same reason: types disappear at build.
+
+---
+
+## Lab 4, part 2 — Strategies, streaming and the browser
+
+### Part E, step 1: predictions (written before the build)
+
+| Page | `fetch` option | Build output you expect | Real build output |
+|---|---|---|---|
+| `/movies` | `next: { revalidate: 10 }` | `○` with `10s` in the Revalidate column | `○ /movies   10s   1y` ✓ |
+| `/movies/[id]` | `cache: "force-cache"` | `●`, one page per movie | `● /movies/1`, `/movies/2`, `/movies/3`, `[+3 more paths]` ✓ |
+
+### Part F: timings of `/` under `npm start`
+
+`curl -s -o /dev/null -w "%{time_starttransfer} %{time_total}\n" http://localhost:3000/`, three requests each time:
+
+| Version | First byte | Total | Calls per request |
+|---|---|---|---|
+| Step 1, two `await` in a row, no `<Suspense>` | 2.51 s | 2.51 s | 2 (`/api/movies` then `/api/votes` 1 s later) |
+| Step 2, with `<Suspense>` | 0.007 s | 2.51 s | 2 |
+| Step 3, `<Suspense>` + `Promise.all` | 0.007 s | 1.51 s | 2 (both at the same second) |
+
+### 1. Complete the table of part E: each page of Movie Night, its strategy (SSG, ISR, SSR or CSR) and why this strategy fits the page. Add the real build output next to your predictions.
+
+| Page | Strategy | Build output | Why it fits |
+|---|---|---|---|
+| `/` | **SSR** with streaming (`cache: "no-store"`) | `ƒ /` | The votes change all the time: each visitor must get the current count. The static part (title, heading) is streamed at once, and the slow list follows in the same response. |
+| `/movies` | **ISR** (`next: { revalidate: 10 }`) | `○ /movies 10s 1y` | The list of movies changes rarely, but it can change without a new build. Visitors get a prerendered page in milliseconds (`HIT`), and a change shows up within about 10 s, with at most one API call every 10 s, whatever the traffic. The titles are in the HTML for SEO. |
+| `/movies/[id]` | **SSG** (`cache: "force-cache"`, `generateStaticParams`, `dynamicParams = false`) | `● /movies/1` ... `[+3 more paths]` | A movie's details never change: render each page once at build time, serve it instantly, never call the API after the build. Unknown ids are 404 without any code running. The `ShortlistButton` adds interactivity without making the page dynamic. |
+| `/movies-client` | **CSR** (`"use client"`, `fetch` in `useEffect`) | `○ /movies-client` (only the empty shell is static) | Only here to compare: the HTML contains "Loading movies..." and no titles, the browser calls the API itself (user agent `Mozilla/5.0`), and the API address is in the browser JavaScript. Worse for SEO and first paint, and it needs CORS. |
+| `/about` | **SSG** (static, no data) | `○ /about` | Fixed content: nothing to fetch, prerendered once. |
+
+### 2. After `rm -rf .next/cache`, the build makes 8 calls to the API. Which calls are they?
+
+Measured in the terminal of the API, all with the user agent `node`:
+
+1. `GET /api/movies` — `generateStaticParams` of `/movies/[id]` (`force-cache`)
+2. to 7. `GET /api/movies/1` ... `GET /api/movies/6` — prerendering of each movie page. `generateMetadata` and the page use the same URL and options, so they share one call (request memoization)
+8. `GET /api/movies` — prerendering of `/movies` (`revalidate: 10`)
+
+`/api/movies` is called **twice** because the two calls use **different options** (`force-cache` and `revalidate: 10`), so they are different cache entries. `/` is `ƒ` and makes no call during the build. A second build without `rm -rf .next/cache` made **0 calls**: every response was reused from the data cache of the first build.
+
+### 3. The home page took about 2.5 s without `<Suspense>`, then 2.5 s with it, then 1.5 s with `Promise.all`. What does each change improve: the first byte, the total, or both? Why?
+
+* **`<Suspense>` improves the first byte only** (2.51 s → 0.007 s, total still 2.51 s). Without a boundary, the server cannot send anything before the whole page is rendered, so it waits for both requests. With `<Suspense>`, it sends the title, the heading and the fallback "Counting the votes..." **at once**, then streams the list later **in the same response** when `TopMovies` resolves. The work is the same, so the total is the same, but the visitor sees the page immediately.
+* **`Promise.all` improves the total only** (2.51 s → 1.51 s, first byte unchanged). The two requests do not depend on each other. One after the other, they take 1 s + 1.5 s = 2.5 s. Started together, they take as long as the slowest one, 1.5 s. The API log shows the two calls at the same second instead of one second apart.
+* Together: the first byte comes at once **and** the list arrives as early as possible.
+
+### 4. The table of part H, complete.
+
+With `npm start` running and the API stopped:
+
+| Page | What you see | Why, with the strategy of the page |
+|---|---|---|
+| `/movies` | The full list, status 200. After the 10 s, one response is `STALE` and the next ones are `HIT`, still with the list | **ISR**: the page was generated during the build. When it is stale, Next.js tries to regenerate it in the background, the `fetch` fails, and it **keeps serving the last good version** instead of an error |
+| `/movies/2` | Inception, status 200, the page works normally | **SSG** with `force-cache`: the HTML was produced at build time and the page never calls the API again |
+| `/` | Status 200 in 0.03 s with the title, the heading and "Counting the votes...", then the list fails. The browser shows Next.js's default "This page couldn't load" error. The HTML only carries a `digest` (`3227098399`) | **SSR** with streaming: the 200 and the first part of the page were already sent with the first byte when `TopMovies` failed, so the status cannot change. There is no `app/error.tsx` for `/` (only `app/movies/error.tsx`), so the default error page shows. The terminal of the app shows `⨯ [TypeError: fetch failed]` with `[cause]: Error: connect ECONNREFUSED 127.0.0.1:4001` and the same digest |
+| `/movies-client` | "Loading movies...", then "The movies could not be loaded. Is the Movie API running?" | **CSR**: the HTML shell is static and loads fine. The `fetch` runs in the browser and fails, so `.catch` sets `failed` and the page shows its own error message. Nothing is logged by the Next.js server: the server is not involved |
+
+A build with the API stopped fails with `connect ECONNREFUSED 127.0.0.1:4001` and `Failed to collect page data for /movies/[id]`: `generateStaticParams` and the prerendered pages need the API during the build.
