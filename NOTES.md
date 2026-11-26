@@ -211,3 +211,39 @@ Why:
 * **Speed**: the page is prerendered and served instantly (from a CDN after deployment). The one-second query is paid once per revalidation, not by each visitor as with `force-dynamic`.
 * **Freshness**: with ISR, the weekly change appears without rebuilding or redeploying the app. A plain static page would also work if you rebuild after each weekly update.
 * `force-dynamic` would be wasteful: rendering the same content on every request for data that changes once a week. The client version is the worst choice: slower content display (FCP/LCP) and nothing useful in the HTML without JavaScript.
+
+---
+
+## Lab 3 — Routes for Movie Night
+
+### 1. `NavLink` uses `usePathname`, a hook that only works in Client Components. Yet the page source of `/movies/2` already contains `aria-current="true"` on the Movies link. How is this possible?
+
+A Client Component is **not only rendered in the browser**. Next.js also renders it **on the server** (here at build time, since `/movies/2` is `●`) to produce the first HTML, and only then hydrates it in the browser.
+
+During that server render, `usePathname()` already knows the URL of the page being rendered (`/movies/2`), so `NavLink` computes `isInSection = true` and writes `aria-current="true"` into the HTML. "Client Component" means "this code is **also** sent to the browser and can use hooks and events", not "this code only runs in the browser". After hydration, the same component keeps `aria-current` in sync when you navigate.
+
+### 2. Why does `generateStaticParams` return `String(movie.id)` and not `movie.id`? And why does `/movies/42` give a 404 in Part C without running the code of the page?
+
+* **Strings**: params come from the URL, and a URL segment is always a string: `/movies/2` gives `{ id: "2" }`. `generateStaticParams` must return the params **in the same shape as the URL**, so `{ id: "2" }`, not `{ id: 2 }`. That is also why `getMovie(id)` compares `String(movie.id) === id`.
+* **404**: with `export const dynamicParams = false`, the list returned by `generateStaticParams` is **the complete list** of valid ids. At build time Next.js prerenders `/movies/1` to `/movies/6` and nothing else. When `/movies/42` is requested, the router sees that `42` is not in that list and answers **404 directly**, with the prerendered not-found page: `MoviePage`, `getMovie` and `notFound()` are never called. With `dynamicParams = true` (the default), Next.js would instead render the page on request and rely on our `notFound()`.
+
+### 3. In Part D, why is the note kept between `/movies` and `/movies/2`, and lost when you go through `/about`?
+
+`app/movies/layout.tsx` wraps **every page under `/movies`**. Between `/movies` and `/movies/2` (client-side navigation with `<Link>`), the layout is the same, so React **keeps it mounted**: only `{children}` changes. The `<input>` is never destroyed, so its text stays.
+
+`/about` is **outside** the `/movies` segment, so `MoviesLayout` is **unmounted** when you go there, and its DOM and state are thrown away. Coming back to `/movies` mounts a **new** layout, with an empty input. (Typing a URL in the address bar also resets it, because it loads a whole new page.)
+
+### 4. In Part E, step 4, where is the real message of the error, and why does Next.js not send it to the browser?
+
+The real message, `Error: Movie database unavailable`, is only in **the terminal of `npm start`**, the server log, with a `digest` (for example `digest: '3962522885'`).
+
+The browser only receives a generic message ("An error occurred in the Server Components render. The specific message is omitted in production builds to avoid leaking sensitive details.") and the same `digest`. In the HTML, the word "Movie database unavailable" does not appear at all.
+
+Next.js hides it **on purpose**: an error thrown on the server can contain secrets or internal details (a database URL, a SQL query, a file path, an API key...). In development it shows the real message to help you debug; in production it never sends it to the client. The `digest` lets you match what a user sees with the full error in the server logs.
+
+### 5. Under `npm run dev`, "Loading the movies..." appears when you open `/movies/2`. Under `npm start` it does not, but it still appears on `/movies`. Why?
+
+`loading.tsx` is the fallback shown **while a page is being rendered and waits for its data**, here the 1-second `getMovies()`.
+
+* **`npm run dev`** renders **every page on every request**, even the ones that would be static. Opening `/movies/2` runs `getMovie` → `getMovies` (1 s) on the spot, so the loading state shows during that second.
+* **`npm start`**: `/movies/2` is **prerendered** (`●`). Its HTML was produced at build time, so it is served at once: there is nothing to wait for, and the loading state never shows. `/movies` is still `ƒ` (`force-dynamic`): it is rendered **on each request** and waits 1 s for `getMovies()`, so the loading state is streamed first and replaced by the list when the data is ready.
