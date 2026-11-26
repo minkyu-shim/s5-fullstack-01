@@ -247,3 +247,32 @@ Next.js hides it **on purpose**: an error thrown on the server can contain secre
 
 * **`npm run dev`** renders **every page on every request**, even the ones that would be static. Opening `/movies/2` runs `getMovie` → `getMovies` (1 s) on the spot, so the loading state shows during that second.
 * **`npm start`**: `/movies/2` is **prerendered** (`●`). Its HTML was produced at build time, so it is served at once: there is nothing to wait for, and the loading state never shows. `/movies` is still `ƒ` (`force-dynamic`): it is rendered **on each request** and waits 1 s for `getMovies()`, so the loading state is streamed first and replaced by the list when the data is ready.
+
+---
+
+## Lab 4, part 1 — The data layer and a Client Component
+
+### 1. After `npm run build` with the API running, the terminal of the API shows 7 calls. Which calls are they? `generateMetadata` and the page of a movie both call `getMovie`: why does the API receive only one call for each movie?
+
+The 7 calls, all with the user agent `node` (the Next.js server, not a browser):
+
+| # | Call | Made by |
+|---|---|---|
+| 1 | `GET /api/movies` | `generateStaticParams` of `/movies/[id]`, to know which pages to prerender |
+| 2–7 | `GET /api/movies/1` to `GET /api/movies/6` | prerendering of each movie page: `generateMetadata` **and** the page |
+
+`/movies` makes no call during the build: it is still `ƒ` (`force-dynamic` from Lab 3), so it only fetches on each request.
+
+Only one call per movie because of **request memoization**: during one render, `fetch` calls with the **same URL and the same options** are deduplicated. `generateMetadata` and `MoviePage` render the same route in the same pass and both call `getMovie("2")` → `fetch(".../api/movies/2")`, so the first call goes to the API and the second one reuses its result. It only lasts for that render: it is not a cache between requests.
+
+### 2. In break 3, where did the value of `MOVIES_API_KEY` end up, who can read it, and where should the key be used instead?
+
+* **Where**: in the **HTML** of the six prerendered movie pages, `.next/server/app/movies/1.html` to `6.html` (and their RSC payload). It was **not** in the JavaScript of `.next/static`.
+* **Who can read it**: **every visitor**. The HTML is sent to anyone who opens `/movies/2`: View Source or `curl` shows `Key: abc123`. The build gave no warning.
+* **Why**: a Client Component is **also rendered on the server**, where every variable of `.env.local` exists. `process.env.MOVIES_API_KEY` had a value during that render, and the result was written into the HTML. In the browser the variable is `undefined` (only `NEXT_PUBLIC_` variables are copied there), which can even cause a hydration mismatch.
+* **Where to use it instead**: only in **server code**, in a module that starts with `import "server-only"`, here `lib/movies.ts`. For example as a header of the request to the API: `fetch(url, { headers: { Authorization: \`Bearer ${process.env.MOVIES_API_KEY}\` } })`. The key then never leaves the server: pages receive the data, not the key.
+
+### 3. Explain in your own words why Next.js refuses a function as a prop (break 1) and a `server-only` import in a Client Component (break 2).
+
+* **A function as a prop**: the Server Component and the Client Component do not run in the same place. The server renders the page and writes the props of each Client Component into the **RSC payload**, which is **data** sent over the network (like JSON: strings, numbers, arrays, plain objects, dates...). A function is **code** with a closure over server variables. It cannot be turned into data and rebuilt in the browser, so the build stops with `Event handlers cannot be passed to Client Component props`. The fix is to write the handler **inside** the Client Component and pass it only data, like `movieTitle`.
+* **A `server-only` import**: a Client Component is bundled and **sent to the browser**, with everything it imports. `lib/movies.ts` is meant to run only on the server: it reads `process.env.MOVIES_API_URL`, calls an internal address (`127.0.0.1:4001`) that the browser cannot reach, and could one day hold secrets. `import "server-only"` turns "this would leak or break in the browser" into a **build error**, `'server-only' cannot be imported from a Client Component module`, instead of a silent bug. With only the import and no call, the build passed: the unused import was removed by tree shaking, so no server code reached the browser bundle. `import type` is always fine for the same reason: types disappear at build.
