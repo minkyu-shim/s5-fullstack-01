@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Course handouts and lab starter files, not part of the app:
+    "course/**",
   ]),
 ]);
 
