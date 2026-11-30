@@ -1,36 +1,55 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Climb Log
 
-## Getting Started
+A logbook for climbing gyms: it lists the routes currently set on each wall and lets climbers record their ascents. The pages, data and rendering strategies are described in [PROPOSAL.md](PROPOSAL.md).
 
-First, run the development server:
+## Run it
 
 ```bash
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Or, to see the prerendered pages: `npm run build`, then `npm start`. The app is on [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+The data is in `data/*.json`, and the API writes into it. `npm run reset-data` restores the sample data from `data/seed/`. Build again after a reset: the prerendered pages keep the data of the last build.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## API routes
 
-## Learn More
+| Method and URL | Body | Success | Errors |
+|---|---|---|---|
+| `GET /api/routes/[id]/ascents` | none | `200`, the ascents of the route, newest first (`[]` if none) | `400` bad id, `404` unknown route |
+| `POST /api/routes/[id]/ascents` | `{ climberName, style, date, comment? }` | `201`, the new ascent | `400` bad id or malformed JSON, `422` invalid field, `404` unknown route |
+| `POST /api/gyms/[slug]/routes` | `{ name, grade, color, wall }` | `201`, the new route | `400` malformed JSON, `422` invalid field, `404` unknown gym |
 
-To learn more about Next.js, take a look at the following resources:
+Any of them answers `500` if the server fails, without details.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Rules of the fields:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+* Ascent: `climberName` 2 to 40 characters, `style` `FLASH`, `REDPOINT` or `ATTEMPT`, `date` a day written `YYYY-MM-DD` and not in the future, `comment` 300 characters or less
+* Route: `name` 2 to 60 characters, `grade` from `4a` to `8a` (French scale), `color` one of the colours of `lib/constants.ts`, `wall` 2 to 40 characters
 
-## Deploy on Vercel
+Every error has the same shape. `fields` is only there for a `422`:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```json
+{ "error": "Invalid ascent", "fields": { "climberName": "Between 2 and 40 characters" } }
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### Try them
+
+```bash
+curl -i http://localhost:3000/api/routes/2/ascents
+```
+
+```bash
+curl -i -X POST -H "Content-Type: application/json" -d '{"climberName":"Sam","style":"FLASH","date":"2026-11-20","comment":"Great holds."}' http://localhost:3000/api/routes/2/ascents
+```
+
+```bash
+curl -i -X POST -H "Content-Type: application/json" -d '{"name":"New Wave","grade":"6b+","color":"blue","wall":"Cave"}' http://localhost:3000/api/gyms/canal-bloc-paris/routes
+```
+
+### Where they are used
+
+* `components/ascent-section.tsx` reads the ascents, and reads them again after a new one is logged
+* `components/ascent-form.tsx` logs an ascent
+* `components/new-route-form.tsx` adds a route. The API route calls `revalidatePath` for the prerendered pages that show it
