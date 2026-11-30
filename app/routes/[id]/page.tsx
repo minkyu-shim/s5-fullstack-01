@@ -1,32 +1,36 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import AscentForm from "@/components/ascent-form";
+import AscentSection from "@/components/ascent-section";
 import RouteColor from "@/components/route-color";
-import { getAscents, getGym, getRoute } from "@/lib/data";
-import { formatDate, STYLE_LABELS } from "@/lib/format";
+import { getGym, getRoute, parseId } from "@/lib/data";
+import { formatDate } from "@/lib/format";
 
-// Dynamic: a climber who logs an ascent must see it immediately
+// Dynamic: a new route must have its page immediately. The ascents are loaded
+// by AscentSection from the API, so a new one shows up without a reload.
 export const dynamic = "force-dynamic";
+
+// The id comes from the URL: "abc" is a 404, like an unknown route
+async function findRoute(id: string) {
+  const routeId = parseId(id);
+  return routeId === null ? undefined : getRoute(routeId);
+}
 
 export async function generateMetadata({
   params,
 }: PageProps<"/routes/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const route = await getRoute(Number(id));
+  const route = await findRoute(id);
   if (!route) return {};
   return { title: `${route.name} (${route.grade})` };
 }
 
 export default async function RoutePage({ params }: PageProps<"/routes/[id]">) {
   const { id } = await params;
-  const route = await getRoute(Number(id));
+  const route = await findRoute(id);
   if (!route) notFound();
 
-  const [gym, ascents] = await Promise.all([
-    getGym(route.gymId),
-    getAscents(route.id),
-  ]);
+  const gym = await getGym(route.gymId);
   if (!gym) notFound();
 
   return (
@@ -61,36 +65,7 @@ export default async function RoutePage({ params }: PageProps<"/routes/[id]">) {
         )}
       </dl>
 
-      <h2 className="mt-10 text-xl font-semibold">Log an ascent</h2>
-      <div className="mt-4">
-        <AscentForm routeId={route.id} />
-      </div>
-
-      <h2 className="mt-10 text-xl font-semibold">
-        Ascents ({ascents.length})
-      </h2>
-      {ascents.length === 0 ? (
-        <p className="mt-4 text-muted">Nobody has logged this route yet.</p>
-      ) : (
-        <ul className="mt-4 divide-y divide-border rounded-lg border border-border bg-card">
-          {ascents.map((ascent) => (
-            <li key={ascent.id} className="px-4 py-3">
-              <div className="flex items-baseline gap-3">
-                <span className="font-medium">{ascent.climberName}</span>
-                <span className="text-sm text-accent">
-                  {STYLE_LABELS[ascent.style]}
-                </span>
-                <span className="ml-auto text-sm text-muted">
-                  {formatDate(ascent.date)}
-                </span>
-              </div>
-              {ascent.comment && (
-                <p className="mt-1 text-sm text-muted">{ascent.comment}</p>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      <AscentSection routeId={route.id} />
 
       <p className="mt-8 text-xs text-muted">
         Rendered at {new Date().toLocaleTimeString("en-GB")}

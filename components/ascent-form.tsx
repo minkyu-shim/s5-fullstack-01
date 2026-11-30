@@ -1,34 +1,61 @@
 "use client";
 
 import { useState } from "react";
-import { buttonClass, inputClass, labelClass } from "@/components/form-styles";
+import FieldError, { fieldAria } from "@/components/field-error";
+import { buttonClass, errorClass, inputClass, labelClass } from "@/components/form-styles";
+import { NETWORK_ERROR, readApiError } from "@/lib/api-error";
 import { ASCENT_STYLES, type AscentStyle } from "@/lib/constants";
 import { STYLE_LABELS } from "@/lib/format";
 
-export default function AscentForm({ routeId }: { routeId: number }) {
+type Props = {
+  routeId: number;
+  onLogged: () => void;
+};
+
+export default function AscentForm({ routeId, onLogged }: Props) {
   const [climberName, setClimberName] = useState("");
   const [style, setStyle] = useState<AscentStyle>("REDPOINT");
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [comment, setComment] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const [saved, setSaved] = useState(false);
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  // POST /api/routes/[id]/ascents. On 201, the parent reloads the list.
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    // Milestone 2: POST to /api/routes/[id]/ascents, then refresh the list
-    const ascent = {
-      climberName: climberName.trim(),
-      style,
-      date,
-      comment: comment.trim() || null,
-    };
-    setMessage(
-      `Ready to send to /api/routes/${routeId}/ascents: ${JSON.stringify(ascent)}. Saving arrives with the API routes.`,
-    );
+    setPending(true);
+    setError(null);
+    setFields({});
+    setSaved(false);
+    try {
+      const res = await fetch(`/api/routes/${routeId}/ascents`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ climberName, style, date, comment }),
+      });
+      if (!res.ok) {
+        const body = await readApiError(res);
+        setError(body.error);
+        setFields(body.fields ?? {});
+        return;
+      }
+      setComment("");
+      setSaved(true);
+      onLogged();
+    } catch {
+      setError(NETWORK_ERROR);
+    } finally {
+      setPending(false);
+    }
   }
 
+  // noValidate: the checks and the messages are the ones of the API
   return (
     <form
       onSubmit={handleSubmit}
+      noValidate
       className="space-y-4 rounded-lg border border-border bg-card p-5"
     >
       <div className="grid grid-cols-2 gap-4">
@@ -42,7 +69,9 @@ export default function AscentForm({ routeId }: { routeId: number }) {
             value={climberName}
             onChange={(e) => setClimberName(e.target.value)}
             className={inputClass}
+            {...fieldAria("climberName", fields.climberName)}
           />
+          <FieldError id="climberName-error" message={fields.climberName} />
         </div>
         <div>
           <label htmlFor="date" className={labelClass}>
@@ -56,7 +85,9 @@ export default function AscentForm({ routeId }: { routeId: number }) {
             onChange={(e) => setDate(e.target.value)}
             suppressHydrationWarning
             className={inputClass}
+            {...fieldAria("date", fields.date)}
           />
+          <FieldError id="date-error" message={fields.date} />
         </div>
       </div>
 
@@ -77,6 +108,7 @@ export default function AscentForm({ routeId }: { routeId: number }) {
             </label>
           ))}
         </div>
+        <FieldError id="style-error" message={fields.style} />
       </fieldset>
 
       <div>
@@ -89,17 +121,20 @@ export default function AscentForm({ routeId }: { routeId: number }) {
           value={comment}
           onChange={(e) => setComment(e.target.value)}
           className={inputClass}
+          {...fieldAria("comment", fields.comment)}
         />
+        <FieldError id="comment-error" message={fields.comment} />
       </div>
 
-      <button type="submit" className={buttonClass}>
-        Log ascent
+      <button type="submit" disabled={pending} className={buttonClass}>
+        {pending ? "Saving..." : "Log ascent"}
       </button>
-      {message && (
-        <p role="status" className="text-sm text-muted">
-          {message}
-        </p>
-      )}
+      <p role="alert" className={errorClass}>
+        {error}
+      </p>
+      <p role="status" className="text-sm text-muted">
+        {saved && "Ascent logged."}
+      </p>
     </form>
   );
 }
