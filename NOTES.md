@@ -363,3 +363,28 @@ The Route Handlers exist for **clients that are not on the server**: the browser
 * **No `NEXT_PUBLIC_` variable**: the API is now served by the **same Next.js app**, on the same origin as the page. The page calls a **relative URL**, `fetch("/api/movies")`, which the browser resolves against the page's own origin (`http://localhost:3000`, or the production domain later). There is no other address to put in the JavaScript, and `grep -rl "127.0.0.1:4001" .next/static` finds nothing.
 * **No CORS**: CORS only applies to **cross-origin** requests. In Lab 4 the page was on port 3000 and the API on port 4001, a different origin, so the API had to send `Access-Control-Allow-Origin`. Now the page and the API share the same scheme, host and port: it is a **same-origin** request, and the browser lets the page read the response.
 * **`curl -i -X POST http://localhost:3000/api/movies`** answers **`405 Method Not Allowed`** with an **empty body**. `app/api/movies/route.ts` only exports a `GET` function. Next.js maps each HTTP method to the function of the same name, and when the method has no function it answers 405 by itself, without running our code (so it is not our JSON error shape). `POST` will only work once the file exports a `POST` handler.
+
+---
+
+## Lab 5, part 2 — Movie Night accepts votes and reviews
+
+### 1. The form of `/movies/2` only sends a rating from 1 to 5. Why does the API still validate the rating? Give a command that sends a rating of 7 without the form.
+
+The form is only **one** client of the API. Anyone can call the URL with `curl`, a script, or the browser's developer tools, and change the `<select>` or skip it completely. What the form allows is a help for the visitor, not a protection: **only the server's check cannot be bypassed**. This command sends a rating of 7 without the form:
+
+```bash
+curl -i -X POST -H "Content-Type: application/json" -d '{"author":"Sam","rating":7,"text":"Great dream heist."}' http://localhost:3000/api/movies/2/reviews
+```
+
+It answers `422 Unprocessable Entity` with `{"error":"Invalid review","fields":{"rating":"A whole number from 1 to 5"}}`, and nothing is written to `data/reviews.json`.
+
+### 2. `/movies/2` is static. What happens to a new review without `revalidatePath`, and what does `router.refresh()` do, and not do?
+
+* **Without `revalidatePath`**: the review is saved but **not shown**. Measured with the line commented out: the `POST` answers 201 and `data/reviews.json` contains the review, but `/movies/2` still has the HTML of the build, with `x-nextjs-cache: HIT` and no review. The page has no `revalidate` time, so it stays like that until the next build. With the line back, the first request after the `POST` is a `MISS` (the page is generated again, with the review), and the next one is a `HIT`.
+* **`router.refresh()` does**: ask the server for the current page again and update what changed, without a full reload. The state of the Client Components is kept.
+* **`router.refresh()` does not**: clear the cache of the **server**. Alone, it receives the same old static page. So both are needed: `revalidatePath` on the server makes the page fresh, then `router.refresh()` in the browser fetches it.
+
+### 3. In session 9, Prisma replaces `data/*.json`. Which files of Movie Night change, and which do not?
+
+* **Changes**: `lib/movies.ts`. The bodies of its functions (`getMovies`, `getMovie`, `getVotes`, `addVote`, `getReviews`, `createReview`, `updateReview`, `deleteReview`) call Prisma instead of `read` and `write`, which disappear. `data/*.json` and `scripts/reset-data.mjs` are replaced by the database and a seed script, and Prisma adds its own files (schema, client, dependencies, `DATABASE_URL`).
+* **Does not change**: the pages, the Route Handlers in `app/api/`, the components, `lib/http.ts` and `lib/validate.ts`. They only know the functions and the types of `lib/movies.ts`. If these keep the same names, parameters and results, nobody sees that the data comes from somewhere else. The URLs, the status codes and the JSON of the API stay the same too.
