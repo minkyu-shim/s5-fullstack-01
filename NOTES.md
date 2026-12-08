@@ -388,3 +388,21 @@ It answers `422 Unprocessable Entity` with `{"error":"Invalid review","fields":{
 
 * **Changes**: `lib/movies.ts`. The bodies of its functions (`getMovies`, `getMovie`, `getVotes`, `addVote`, `getReviews`, `createReview`, `updateReview`, `deleteReview`) call Prisma instead of `read` and `write`, which disappear. `data/*.json` and `scripts/reset-data.mjs` are replaced by the database and a seed script, and Prisma adds its own files (schema, client, dependencies, `DATABASE_URL`).
 * **Does not change**: the pages, the Route Handlers in `app/api/`, the components, `lib/http.ts` and `lib/validate.ts`. They only know the functions and the types of `lib/movies.ts`. If these keep the same names, parameters and results, nobody sees that the data comes from somewhere else. The URLs, the status codes and the JSON of the API stay the same too.
+
+---
+
+## Lab 6 — Movie Night on PostgreSQL
+
+### 1. Why does `addVote` not read the count, add one, then write it?
+
+Read, then write is a **race**: two requests that arrive together both read the same count (say 6), both add one, and both write 7, so one vote is **lost**. With the JSON files of Lab 5, 20 votes at once gave some 500s and lost votes. `upsert` with `count: { increment: 1 }` sends **one statement** to PostgreSQL (`count = count + 1`), which locks the row while it updates it, so concurrent votes wait for each other instead of overwriting each other. Measured: 20 votes at once for movie 4 gave `20 201`, and its count went from 6 to 26.
+
+### 2. After `git clone` on a new computer, which commands create the database and fill it, and in which order?
+
+1. `docker compose up -d`: starts PostgreSQL, with an empty `movie_night` database.
+2. `cp .env.example .env`: gives Prisma and the app the `DATABASE_URL`, since `.env` is not in the repository.
+3. `npm ci`: installs the pinned packages, and its `postinstall` runs `prisma generate`, which creates `generated/` (not in the repository either).
+4. `npx prisma migrate deploy`: applies the committed migrations in `prisma/migrations/`, which create the three tables.
+5. `npm run reset-data`: runs `prisma db seed`, which fills the tables from `data/seed/*.json`.
+
+The order matters: the migration needs the database and the URL, and the seed needs the tables. Only then do `npm run build` and `npm start` work, because the build reads the database to prerender `/movies/[id]`.
