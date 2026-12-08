@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "reset-data": "node scripts/reset-data.mjs"
+    "postinstall": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "reset-data": "prisma db seed"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
