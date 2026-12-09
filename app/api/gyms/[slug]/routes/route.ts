@@ -1,11 +1,25 @@
-import { revalidatePath } from "next/cache";
 import type { NextRequest } from "next/server";
-import { createRoute, getGymBySlug } from "@/lib/data";
+import { createRoute, getCurrentRoutes, getGymBySlug } from "@/lib/data";
 import { jsonError, readJson, serverError } from "@/lib/http";
+import { revalidateRoutePages } from "@/lib/revalidate";
 import { validateRouteInput } from "@/lib/validate";
 
+type Context = RouteContext<"/api/gyms/[slug]/routes">;
+
+// GET /api/gyms/canal-bloc-paris/routes: the routes on the wall, sorted by wall
+export async function GET(_request: NextRequest, ctx: Context) {
+  const { slug } = await ctx.params;
+  try {
+    const gym = await getGymBySlug(slug);
+    if (!gym) return jsonError(404, "Gym not found");
+    return Response.json(await getCurrentRoutes(gym.id));
+  } catch (err) {
+    return serverError(err);
+  }
+}
+
 // POST /api/gyms/canal-bloc-paris/routes: { name, grade, color, wall }
-export async function POST(request: NextRequest, ctx: RouteContext<"/api/gyms/[slug]/routes">) {
+export async function POST(request: NextRequest, ctx: Context) {
   const { slug } = await ctx.params;
 
   const parsed = await readJson(request);
@@ -18,11 +32,7 @@ export async function POST(request: NextRequest, ctx: RouteContext<"/api/gyms/[s
     const gym = await getGymBySlug(slug);
     if (!gym) return jsonError(404, "Gym not found");
     const route = await createRoute(gym.id, result.data);
-
-    // Three prerendered pages depend on the routes of a gym
-    revalidatePath("/"); // the number of routes
-    revalidatePath(`/gyms/${gym.slug}`); // the list of routes
-    revalidatePath(`/gyms/${gym.slug}/routes/new`); // the walls suggested in the form
+    revalidateRoutePages();
 
     return Response.json(route, { status: 201 });
   } catch (err) {

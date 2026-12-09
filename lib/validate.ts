@@ -1,7 +1,7 @@
 // Hand-written validation of the bodies sent to the API: they come from any
 // client, so each field is unknown until it is checked.
 import { ASCENT_STYLES, GRADES, ROUTE_COLORS, type AscentStyle } from "@/lib/constants";
-import type { AscentInput, RouteInput } from "@/lib/data";
+import type { AscentInput, RouteInput, RoutePatch } from "@/lib/data";
 
 export type FieldErrors = Record<string, string>;
 
@@ -29,25 +29,56 @@ function latestDay(): string {
   return new Date(Date.now() + 14 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
-// POST /api/gyms/[slug]/routes
+// One check per field of a route: the error message, or null when the value is valid
+const ROUTE_CHECKS = {
+  name: (v: string) => (v.length < 2 || v.length > 60 ? "Between 2 and 60 characters" : null),
+  grade: (v: string) =>
+    GRADES.includes(v) ? null : "A French grade from 4a to 8a, for example 6a+",
+  color: (v: string) => (ROUTE_COLORS.includes(v) ? null : `One of: ${ROUTE_COLORS.join(", ")}`),
+  wall: (v: string) => (v.length < 2 || v.length > 40 ? "Between 2 and 40 characters" : null),
+};
+const ROUTE_FIELDS = ["name", "grade", "color", "wall"] as const;
+
+// POST /api/gyms/[slug]/routes: every field is required
 export function validateRouteInput(body: unknown): Validation<RouteInput> {
   const input = asObject(body);
   const fields: FieldErrors = {};
+  const data = {} as RouteInput;
 
-  const name = asText(input.name);
-  if (name.length < 2 || name.length > 60) fields.name = "Between 2 and 60 characters";
-
-  const grade = asText(input.grade);
-  if (!GRADES.includes(grade)) fields.grade = "A French grade from 4a to 8a, for example 6a+";
-
-  const color = asText(input.color);
-  if (!ROUTE_COLORS.includes(color)) fields.color = `One of: ${ROUTE_COLORS.join(", ")}`;
-
-  const wall = asText(input.wall);
-  if (wall.length < 2 || wall.length > 40) fields.wall = "Between 2 and 40 characters";
+  for (const key of ROUTE_FIELDS) {
+    data[key] = asText(input[key]);
+    const error = ROUTE_CHECKS[key](data[key]);
+    if (error) fields[key] = error;
+  }
 
   if (Object.keys(fields).length > 0) return { ok: false, fields };
-  return { ok: true, data: { name, grade, color, wall } };
+  return { ok: true, data };
+}
+
+// PATCH /api/routes/[id]: only the fields sent are checked and changed.
+// { "removed": true } takes the route off the wall, false puts it back.
+// fields is empty when the body has nothing to change.
+export function validateRoutePatch(body: unknown): Validation<RoutePatch> {
+  const input = asObject(body);
+  const fields: FieldErrors = {};
+  const data: RoutePatch = {};
+
+  for (const key of ROUTE_FIELDS) {
+    if (input[key] === undefined) continue;
+    const value = asText(input[key]);
+    const error = ROUTE_CHECKS[key](value);
+    if (error) fields[key] = error;
+    else data[key] = value;
+  }
+
+  if (input.removed !== undefined) {
+    if (typeof input.removed === "boolean") data.removed = input.removed;
+    else fields.removed = "true or false";
+  }
+
+  if (Object.keys(fields).length > 0) return { ok: false, fields };
+  if (Object.keys(data).length === 0) return { ok: false, fields: {} };
+  return { ok: true, data };
 }
 
 // POST /api/routes/[id]/ascents. The comment is optional.

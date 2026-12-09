@@ -4,7 +4,7 @@ import "server-only";
 export type ApiError = { error: string; fields?: Record<string, string> };
 
 export function jsonError(status: number, error: string, fields?: Record<string, string>) {
-  const body: ApiError = fields ? { error, fields } : { error };
+  const body: ApiError = fields && Object.keys(fields).length > 0 ? { error, fields } : { error };
   return Response.json(body, { status });
 }
 
