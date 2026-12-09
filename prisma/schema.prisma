@@ -1,0 +1,56 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Created by the seed only: the app never writes a gym
+model Gym {
+  id          Int     @id @default(autoincrement())
+  slug        String  @unique // in the URLs: /gyms/canal-bloc-paris
+  name        String
+  city        String
+  address     String
+  description String
+  routes      Route[]
+}
+
+model Route {
+  id          Int       @id @default(autoincrement())
+  name        String
+  grade       String // French scale, checked by lib/validate.ts
+  color       String
+  wall        String
+  setAt       DateTime  @default(now()) @db.Date
+  removedAt   DateTime? @db.Date // empty while the route is on the wall
+  // Kept up to date with increment and decrement when an ascent is logged or deleted
+  ascentCount Int       @default(0)
+  gymId       Int
+  // Restrict: deleting a gym that still has routes is refused, never a silent mass delete
+  gym         Gym       @relation(fields: [gymId], references: [id], onDelete: Restrict)
+  ascents     Ascent[]
+
+  @@index([gymId])
+}
+
+enum AscentStyle {
+  FLASH
+  REDPOINT
+  ATTEMPT
+}
+
+model Ascent {
+  id          Int         @id @default(autoincrement())
+  climberName String
+  style       AscentStyle
+  date        DateTime    @db.Date
+  comment     String?
+  routeId     Int
+  // Cascade: deleting a route deletes its ascents (see PROPOSAL.md)
+  route       Route       @relation(fields: [routeId], references: [id], onDelete: Cascade)
+
+  @@index([routeId])
+}
