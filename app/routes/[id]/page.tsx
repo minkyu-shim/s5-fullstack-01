@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import AscentSection from "@/components/ascent-section";
+import RouteActions from "@/components/route-actions";
 import RouteColor from "@/components/route-color";
-import { getGym, getRoute, parseId } from "@/lib/data";
+import { getCurrentRoutes, getGym, getRoute, parseId } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 
 // Dynamic: a new route must have its page immediately. The ascents are loaded
@@ -32,6 +33,8 @@ export default async function RoutePage({ params }: PageProps<"/routes/[id]">) {
 
   const gym = await getGym(route.gymId);
   if (!gym) notFound();
+  // The walls of the gym are suggested in the edit form
+  const walls = [...new Set((await getCurrentRoutes(gym.id)).map((r) => r.wall))];
 
   return (
     <div>
@@ -64,6 +67,8 @@ export default async function RoutePage({ params }: PageProps<"/routes/[id]">) {
           </>
         )}
       </dl>
+
+      <RouteActions route={route} gymSlug={gym.slug} walls={walls} />
 
       <AscentSection routeId={route.id} />
 

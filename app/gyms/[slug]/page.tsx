@@ -80,7 +80,10 @@ function RouteTable({ routes }: { routes: Route[] }) {
           >
             <RouteColor color={route.color} />
             <span className="flex-1 font-medium">{route.name}</span>
-            <span className="font-mono text-sm">{route.grade}</span>
+            <span className="text-sm text-muted">
+              {route.ascentCount} {route.ascentCount === 1 ? "ascent" : "ascents"}
+            </span>
+            <span className="w-10 text-right font-mono text-sm">{route.grade}</span>
           </Link>
         </li>
       ))}

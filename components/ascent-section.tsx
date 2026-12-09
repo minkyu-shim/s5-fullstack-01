@@ -1,17 +1,27 @@
 "use client"; // State and effects: the ascents are read from the API in the browser
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import AscentForm from "@/components/ascent-form";
+import ConfirmButton from "@/components/confirm-button";
 import { errorClass } from "@/components/form-styles";
 import { NETWORK_ERROR, readApiError } from "@/lib/api-error";
 import type { Ascent } from "@/lib/data";
 import { formatDate, STYLE_LABELS } from "@/lib/format";
 
-// The form and the list share one component: a new ascent reloads the list
+// The form and the list share one component: a new or deleted ascent reloads the list
 export default function AscentSection({ routeId }: { routeId: number }) {
   const [ascents, setAscents] = useState<Ascent[] | null>(null); // null: loading
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0); // changing it loads the list again
+  const router = useRouter();
+
+  // After a write: load the list again, and refresh the page around it (the ascent
+  // count of the route). The state of this component is kept.
+  function reload() {
+    setVersion((v) => v + 1);
+    router.refresh();
+  }
 
   useEffect(() => {
     let ignore = false; // true when a newer request replaces this one
@@ -46,7 +56,7 @@ export default function AscentSection({ routeId }: { routeId: number }) {
     <>
       <h2 className="mt-10 text-xl font-semibold">Log an ascent</h2>
       <div className="mt-4">
-        <AscentForm routeId={routeId} onLogged={() => setVersion((v) => v + 1)} />
+        <AscentForm routeId={routeId} onLogged={reload} />
       </div>
 
       <h2 className="mt-10 text-xl font-semibold">
@@ -71,14 +81,14 @@ export default function AscentSection({ routeId }: { routeId: number }) {
         ) : ascents.length === 0 ? (
           <p className="text-muted">Nobody has logged this route yet.</p>
         ) : (
-          <AscentList ascents={ascents} />
+          <AscentList ascents={ascents} onDeleted={reload} />
         )}
       </div>
     </>
   );
 }
 
-function AscentList({ ascents }: { ascents: Ascent[] }) {
+function AscentList({ ascents, onDeleted }: { ascents: Ascent[]; onDeleted: () => void }) {
   return (
     <ul className="divide-y divide-border rounded-lg border border-border bg-card">
       {ascents.map((ascent) => (
@@ -89,6 +99,13 @@ function AscentList({ ascents }: { ascents: Ascent[] }) {
             <span className="ml-auto text-sm text-muted">{formatDate(ascent.date)}</span>
           </div>
           {ascent.comment && <p className="mt-1 text-sm text-muted">{ascent.comment}</p>}
+          <ConfirmButton
+            label="Delete"
+            question="Delete this ascent?"
+            url={`/api/ascents/${ascent.id}`}
+            onDone={onDeleted}
+            className="mt-1"
+          />
         </li>
       ))}
     </ul>
