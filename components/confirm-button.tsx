@@ -1,7 +1,7 @@
 "use client"; // State and a click handler: it runs in the browser
 
 import { useState } from "react";
-import { errorClass } from "@/components/form-styles";
+import { errorClass, textButtonClass } from "@/components/form-styles";
 import { NETWORK_ERROR, readApiError } from "@/lib/api-error";
 
 type Props = {
@@ -37,22 +37,21 @@ export default function ConfirmButton({ label, question, url, onDone, className 
     }
   }
 
-  const link = "text-sm font-medium hover:underline disabled:opacity-60";
 
   return (
     <span className={`inline-flex flex-wrap items-center gap-3 ${className ?? ""}`}>
       {asking ? (
         <>
           <span className="text-sm">{question}</span>
-          <button type="button" onClick={confirm} disabled={pending} className={`${link} text-red-700 dark:text-red-400`}>
+          <button type="button" onClick={confirm} disabled={pending} className={`${textButtonClass} text-danger`}>
             {pending ? "Deleting..." : `Yes, ${label.toLowerCase()}`}
           </button>
-          <button type="button" onClick={() => setAsking(false)} disabled={pending} className={`${link} text-muted`}>
+          <button type="button" onClick={() => setAsking(false)} disabled={pending} className={`${textButtonClass} text-muted`}>
             Cancel
           </button>
         </>
       ) : (
-        <button type="button" onClick={() => setAsking(true)} className={`${link} text-muted`}>
+        <button type="button" onClick={() => setAsking(true)} className={`${textButtonClass} text-muted`}>
           {label}
         </button>
       )}

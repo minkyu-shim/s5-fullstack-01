@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import FieldError, { fieldAria } from "@/components/field-error";
-import { buttonClass, errorClass, inputClass, labelClass } from "@/components/form-styles";
+import { buttonClass, errorClass, inputClass, labelClass, textButtonClass } from "@/components/form-styles";
 import { NETWORK_ERROR, readApiError } from "@/lib/api-error";
 import { GRADES, ROUTE_COLORS } from "@/lib/constants";
 import type { Route, RouteInput } from "@/lib/data";
@@ -64,7 +64,7 @@ export default function RouteForm({
 
   // noValidate: the checks and the messages are the ones of the API
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-4">
+    <form onSubmit={handleSubmit} noValidate className="space-y-5">
       <div>
         <label htmlFor="name" className={labelClass}>
           Name
@@ -80,7 +80,7 @@ export default function RouteForm({
         <FieldError id="name-error" message={fields.name} />
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor="grade" className={labelClass}>
             Grade
@@ -143,12 +143,12 @@ export default function RouteForm({
           {pending ? "Saving..." : submitLabel}
         </button>
         {onCancel && (
-          <button type="button" onClick={onCancel} className="text-sm text-muted hover:underline">
+          <button type="button" onClick={onCancel} className={`${textButtonClass} text-muted`}>
             Cancel
           </button>
         )}
       </div>
-      <p role="alert" className={errorClass}>
+      <p role="alert" className={`${errorClass} empty:hidden`}>
         {error}
       </p>
     </form>

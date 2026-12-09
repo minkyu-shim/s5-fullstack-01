@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { backLinkClass, h1Class } from "@/components/form-styles";
 import NewRouteForm from "@/components/new-route-form";
 import { getCurrentRoutes, getGymBySlug, getGyms } from "@/lib/data";
 
@@ -27,15 +28,13 @@ export default async function NewRoutePage({
 
   return (
     <div className="max-w-md">
-      <Link
-        href={`/gyms/${gym.slug}`}
-        className="text-sm text-muted hover:text-accent"
-      >
-        ← {gym.name}
+      <Link href={`/gyms/${gym.slug}`} className={backLinkClass}>
+        Back to {gym.name}
       </Link>
-      <h1 className="mt-2 mb-6 text-3xl font-bold tracking-tight">
-        Add a route
-      </h1>
+      <h1 className={`mt-3 ${h1Class}`}>Add a route</h1>
+      <p className="mt-3 mb-8 text-muted">
+        A new route at {gym.name}. It shows on the gym page as soon as it is saved.
+      </p>
       <NewRouteForm gymSlug={gym.slug} walls={walls} />
     </div>
   );

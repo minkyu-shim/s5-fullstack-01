@@ -1,16 +1,27 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Barlow, Barlow_Condensed, Caveat_Brush } from "next/font/google";
 import SiteHeader from "@/components/site-header";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// Barlow for the text, its condensed cut for the headings (gym signage),
+// and a felt-tip hand for the grades written on the route tags. It keeps lowercase:
+// 6a is a route grade, 6A a boulder grade.
+const barlow = Barlow({
+  variable: "--font-barlow",
   subsets: ["latin"],
+  weight: ["400", "500", "600"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const barlowCondensed = Barlow_Condensed({
+  variable: "--font-barlow-condensed",
   subsets: ["latin"],
+  weight: ["600", "700"],
+});
+
+const marker = Caveat_Brush({
+  variable: "--font-caveat-brush",
+  subsets: ["latin"],
+  weight: "400",
 });
 
 export const metadata: Metadata = {
@@ -26,15 +37,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${barlow.variable} ${barlowCondensed.variable} ${marker.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col font-sans">
+      <body className="flex min-h-full flex-col font-sans text-[1.0625rem] leading-relaxed">
         <SiteHeader />
-        <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8">
-          {children}
-        </main>
-        <footer className="border-t border-border py-6 text-center text-sm text-muted">
-          Climb Log, a logbook for indoor climbing gyms
+        <main className="mx-auto w-full max-w-3xl flex-1 px-5 pt-10 pb-16">{children}</main>
+        <footer className="border-t border-border">
+          <p className="mx-auto max-w-3xl px-5 py-6 text-sm text-muted">
+            Climb Log keeps track of what is set on the walls of indoor gyms, and of who has
+            climbed it.
+          </p>
         </footer>
       </body>
     </html>

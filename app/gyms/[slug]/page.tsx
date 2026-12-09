@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import RouteColor from "@/components/route-color";
+import { backLinkClass, buttonClass, h1Class, h2Class } from "@/components/form-styles";
+import RouteTag from "@/components/route-tag";
 import { getCurrentRoutes, getGymBySlug, getGyms, type Route } from "@/lib/data";
 
 // SSG + ISR: the routes are in the HTML for SEO, new routes appear within a minute
@@ -34,56 +35,64 @@ export default async function GymPage({ params }: PageProps<"/gyms/[slug]">) {
 
   return (
     <div>
-      <Link href="/" className="text-sm text-muted hover:text-accent">
-        ← All gyms
+      <Link href="/" className={backLinkClass}>
+        All gyms
       </Link>
-      <h1 className="mt-2 text-3xl font-bold tracking-tight">{gym.name}</h1>
-      <p className="text-muted">{gym.address}</p>
-      <p className="mt-4 max-w-2xl">{gym.description}</p>
+      <h1 className={`mt-3 ${h1Class}`}>{gym.name}</h1>
+      <p className="mt-2 text-muted">{gym.address}</p>
+      <p className="mt-5 max-w-2xl">{gym.description}</p>
 
-      <div className="mt-10 flex items-baseline justify-between">
-        <h2 className="text-xl font-semibold">Current routes</h2>
-        <Link
-          href={`/gyms/${gym.slug}/routes/new`}
-          className="text-sm font-medium text-accent hover:underline"
-        >
-          + Add a route
+      <div className="mt-12 flex flex-wrap items-center justify-between gap-4 border-b-2 border-foreground pb-3">
+        <h2 className={h2Class}>
+          On the wall now{" "}
+          <span className="font-sans text-base font-medium text-muted">
+            {routes.length} {routes.length === 1 ? "route" : "routes"}
+          </span>
+        </h2>
+        <Link href={`/gyms/${gym.slug}/routes/new`} className={buttonClass}>
+          Add a route
         </Link>
       </div>
       {routes.length === 0 && (
-        <p className="mt-4 text-muted">No routes on the wall right now.</p>
+        <p className="mt-6 text-muted">
+          Nothing is set right now. Add the first route when the setters are done.
+        </p>
       )}
       {[...walls].map(([wall, wallRoutes]) => (
-        <section key={wall} className="mt-6">
-          <h3 className="text-sm font-semibold uppercase tracking-wide text-muted">
+        <section key={wall} aria-labelledby={`wall-${wall}`} className="mt-8">
+          <h3 id={`wall-${wall}`} className="font-display text-2xl font-semibold">
             {wall}
           </h3>
-          <RouteTable routes={wallRoutes} />
+          <RouteList routes={wallRoutes} />
         </section>
       ))}
 
-      <p className="mt-8 text-xs text-muted">
+      <p className="mt-12 text-xs text-muted">
         Rendered at {new Date().toLocaleTimeString("en-GB")}
       </p>
     </div>
   );
 }
 
-function RouteTable({ routes }: { routes: Route[] }) {
+// Like the setting board of the gym: tag, name, how many people climbed it
+function RouteList({ routes }: { routes: Route[] }) {
   return (
-    <ul className="mt-2 divide-y divide-border rounded-lg border border-border bg-card">
+    <ul className="mt-2 border-t border-border">
       {routes.map((route) => (
-        <li key={route.id}>
+        <li key={route.id} className="border-b border-border">
           <Link
             href={`/routes/${route.id}`}
-            className="flex items-center gap-3 px-4 py-3 hover:bg-background"
+            className="group flex items-center gap-4 py-3"
           >
-            <RouteColor color={route.color} />
-            <span className="flex-1 font-medium">{route.name}</span>
+            <span className="w-20 shrink-0">
+              <RouteTag grade={route.grade} color={route.color} />
+            </span>
+            <span className="flex-1 text-lg font-medium group-hover:text-accent group-hover:underline underline-offset-4">
+              {route.name}
+            </span>
             <span className="text-sm text-muted">
               {route.ascentCount} {route.ascentCount === 1 ? "ascent" : "ascents"}
             </span>
-            <span className="w-10 text-right font-mono text-sm">{route.grade}</span>
           </Link>
         </li>
       ))}

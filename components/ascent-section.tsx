@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import AscentForm from "@/components/ascent-form";
 import ConfirmButton from "@/components/confirm-button";
-import { errorClass } from "@/components/form-styles";
+import { errorClass, h2Class, textButtonClass } from "@/components/form-styles";
 import { NETWORK_ERROR, readApiError } from "@/lib/api-error";
 import type { Ascent } from "@/lib/data";
 import { formatDate, STYLE_LABELS } from "@/lib/format";
@@ -54,13 +54,18 @@ export default function AscentSection({ routeId }: { routeId: number }) {
 
   return (
     <>
-      <h2 className="mt-10 text-xl font-semibold">Log an ascent</h2>
+      <h2 className={`mt-12 ${h2Class}`}>Log an ascent</h2>
       <div className="mt-4">
         <AscentForm routeId={routeId} onLogged={reload} />
       </div>
 
-      <h2 className="mt-10 text-xl font-semibold">
-        Ascents{ascents && !error && ` (${ascents.length})`}
+      <h2 className={`mt-12 border-b-2 border-foreground pb-2 ${h2Class}`}>
+        Logbook{" "}
+        {ascents && !error && (
+          <span className="font-sans text-base font-medium text-muted">
+            {ascents.length} {ascents.length === 1 ? "ascent" : "ascents"}
+          </span>
+        )}
       </h2>
       <div className="mt-4">
         {error ? (
@@ -69,7 +74,7 @@ export default function AscentSection({ routeId }: { routeId: number }) {
             <button
               type="button"
               onClick={retry}
-              className="text-sm font-medium text-accent hover:underline"
+              className={textButtonClass}
             >
               Try again
             </button>
@@ -79,7 +84,7 @@ export default function AscentSection({ routeId }: { routeId: number }) {
             Loading the ascents...
           </p>
         ) : ascents.length === 0 ? (
-          <p className="text-muted">Nobody has logged this route yet.</p>
+          <p className="text-muted">Nobody has logged this route yet. Climbed it? Log it above.</p>
         ) : (
           <AscentList ascents={ascents} onDeleted={reload} />
         )}
@@ -88,17 +93,28 @@ export default function AscentSection({ routeId }: { routeId: number }) {
   );
 }
 
+// The style of an ascent, from the cleanest to an attempt
+const STYLE_MARKS: Record<Ascent["style"], string> = {
+  FLASH: "bg-accent text-accent-ink border-accent",
+  REDPOINT: "border-foreground text-foreground",
+  ATTEMPT: "border-dashed border-muted text-muted",
+};
+
 function AscentList({ ascents, onDeleted }: { ascents: Ascent[]; onDeleted: () => void }) {
   return (
-    <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+    <ul className="divide-y divide-border">
       {ascents.map((ascent) => (
-        <li key={ascent.id} className="px-4 py-3">
-          <div className="flex items-baseline gap-3">
-            <span className="font-medium">{ascent.climberName}</span>
-            <span className="text-sm text-accent">{STYLE_LABELS[ascent.style]}</span>
+        <li key={ascent.id} className="py-4">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span className="text-lg font-semibold">{ascent.climberName}</span>
+            <span
+              className={`rounded border px-2 font-display text-base leading-snug font-semibold tracking-wide ${STYLE_MARKS[ascent.style]}`}
+            >
+              {STYLE_LABELS[ascent.style]}
+            </span>
             <span className="ml-auto text-sm text-muted">{formatDate(ascent.date)}</span>
           </div>
-          {ascent.comment && <p className="mt-1 text-sm text-muted">{ascent.comment}</p>}
+          {ascent.comment && <p className="mt-1 max-w-prose">{ascent.comment}</p>}
           <ConfirmButton
             label="Delete"
             question="Delete this ascent?"

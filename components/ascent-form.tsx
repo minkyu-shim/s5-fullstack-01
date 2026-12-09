@@ -56,9 +56,9 @@ export default function AscentForm({ routeId, onLogged }: Props) {
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="space-y-4 rounded-lg border border-border bg-card p-5"
+      className="space-y-5 rounded border border-border bg-card p-5 sm:p-6"
     >
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor="climberName" className={labelClass}>
             Your name
@@ -93,16 +93,19 @@ export default function AscentForm({ routeId, onLogged }: Props) {
 
       <fieldset>
         <legend className={labelClass}>Style</legend>
-        <div className="mt-1 flex gap-4">
+        <div className="mt-2 flex flex-wrap gap-2">
           {ASCENT_STYLES.map((s) => (
-            <label key={s} className="flex items-center gap-1.5 text-sm">
+            <label
+              key={s}
+              className="cursor-pointer rounded border border-border bg-background px-3 py-1.5 font-display text-lg leading-none font-semibold tracking-wide has-checked:border-accent has-checked:bg-accent has-checked:text-accent-ink has-focus-visible:outline-2 has-focus-visible:outline-accent"
+            >
               <input
                 type="radio"
                 name="style"
                 value={s}
                 checked={style === s}
                 onChange={() => setStyle(s)}
-                className="accent-accent"
+                className="sr-only"
               />
               {STYLE_LABELS[s]}
             </label>
@@ -129,10 +132,10 @@ export default function AscentForm({ routeId, onLogged }: Props) {
       <button type="submit" disabled={pending} className={buttonClass}>
         {pending ? "Saving..." : "Log ascent"}
       </button>
-      <p role="alert" className={errorClass}>
+      <p role="alert" className={`${errorClass} empty:hidden`}>
         {error}
       </p>
-      <p role="status" className="text-sm text-muted">
+      <p role="status" className="text-sm text-muted empty:hidden">
         {saved && "Ascent logged."}
       </p>
     </form>

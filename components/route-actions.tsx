@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import ConfirmButton from "@/components/confirm-button";
-import { errorClass } from "@/components/form-styles";
+import { errorClass, textButtonClass } from "@/components/form-styles";
 import RouteForm from "@/components/route-form";
 import { NETWORK_ERROR, readApiError } from "@/lib/api-error";
 import type { Route } from "@/lib/data";
@@ -44,8 +44,8 @@ export default function RouteActions({ route, gymSlug, walls }: Props) {
 
   if (editing) {
     return (
-      <section aria-labelledby="edit-route" className="mt-6 max-w-md rounded-lg border border-border bg-card p-5">
-        <h2 id="edit-route" className="mb-4 text-lg font-semibold">
+      <section aria-labelledby="edit-route" className="mt-6 max-w-md rounded border border-border bg-card p-5 sm:p-6">
+        <h2 id="edit-route" className="mb-4 font-display text-2xl font-semibold">
           Edit the route
         </h2>
         <RouteForm
@@ -64,14 +64,13 @@ export default function RouteActions({ route, gymSlug, walls }: Props) {
     );
   }
 
-  const link = "text-sm font-medium text-accent hover:underline disabled:opacity-60";
 
   return (
-    <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2">
-      <button type="button" onClick={() => setEditing(true)} className={link}>
+    <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 border-y border-border py-3">
+      <button type="button" onClick={() => setEditing(true)} className={textButtonClass}>
         Edit
       </button>
-      <button type="button" onClick={toggleRemoved} disabled={pending} className={link}>
+      <button type="button" onClick={toggleRemoved} disabled={pending} className={textButtonClass}>
         {pending ? "Saving..." : removed ? "Put back on the wall" : "Mark as removed"}
       </button>
       <ConfirmButton

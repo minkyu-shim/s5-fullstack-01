@@ -3,7 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import AscentSection from "@/components/ascent-section";
 import RouteActions from "@/components/route-actions";
+import { backLinkClass, h1Class } from "@/components/form-styles";
 import RouteColor from "@/components/route-color";
+import RouteTag from "@/components/route-tag";
 import { getCurrentRoutes, getGym, getRoute, parseId } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 
@@ -38,41 +40,44 @@ export default async function RoutePage({ params }: PageProps<"/routes/[id]">) {
 
   return (
     <div>
-      <Link
-        href={`/gyms/${gym.slug}`}
-        className="text-sm text-muted hover:text-accent"
-      >
-        ← {gym.name}
+      <Link href={`/gyms/${gym.slug}`} className={backLinkClass}>
+        Back to {gym.name}
       </Link>
 
-      <div className="mt-2 flex items-center gap-3">
-        <RouteColor color={route.color} />
-        <h1 className="text-3xl font-bold tracking-tight">{route.name}</h1>
-        <span className="rounded bg-accent px-2 py-0.5 font-mono text-sm font-semibold text-background">
-          {route.grade}
-        </span>
+      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+        <RouteTag grade={route.grade} color={route.color} size="lg" />
+        <h1 className={h1Class}>{route.name}</h1>
       </div>
 
-      <dl className="mt-4 grid max-w-md grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
-        <dt className="text-muted">Wall</dt>
-        <dd>{route.wall}</dd>
-        <dt className="text-muted">Colour</dt>
-        <dd className="capitalize">{route.color}</dd>
-        <dt className="text-muted">Set on</dt>
-        <dd>{formatDate(route.setAt)}</dd>
-        {route.removedAt && (
-          <>
-            <dt className="text-muted">Removed on</dt>
-            <dd>{formatDate(route.removedAt)}</dd>
-          </>
-        )}
+      {route.removedAt && (
+        <p className="mt-5 border-l-4 border-muted pl-3 text-muted">
+          Taken off the wall on {formatDate(route.removedAt)}. Its ascents stay in the log.
+        </p>
+      )}
+
+      <dl className="mt-6 flex flex-wrap gap-x-10 gap-y-3">
+        <div>
+          <dt className="text-sm text-muted">Wall</dt>
+          <dd className="font-medium">{route.wall}</dd>
+        </div>
+        <div>
+          <dt className="text-sm text-muted">Holds</dt>
+          <dd className="flex items-center gap-2 font-medium capitalize">
+            <RouteColor color={route.color} />
+            {route.color}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-sm text-muted">Set on</dt>
+          <dd className="font-medium">{formatDate(route.setAt)}</dd>
+        </div>
       </dl>
 
       <RouteActions route={route} gymSlug={gym.slug} walls={walls} />
 
       <AscentSection routeId={route.id} />
 
-      <p className="mt-8 text-xs text-muted">
+      <p className="mt-12 text-xs text-muted">
         Rendered at {new Date().toLocaleTimeString("en-GB")}
       </p>
     </div>
